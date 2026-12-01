@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const roleLinks = {
+export const roleLinks = {
   ADMIN: [['/', 'Discover feed'], ['/dashboard/admin', 'Admin workspace'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/check-in', 'Gate check-in'], ['/settings', 'Account settings']],
   FACULTY_ADVISOR: [['/', 'Discover feed'], ['/dashboard/advisor', 'Review cockpit'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/settings', 'Account settings']],
   CLUB_EXECUTIVE: [['/', 'Discover feed'], ['/dashboard/executive', 'Club workspace'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/check-in', 'Gate check-in'], ['/settings', 'Account settings']],

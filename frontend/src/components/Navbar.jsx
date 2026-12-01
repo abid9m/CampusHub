@@ -2,6 +2,67 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { roleLinks } from './Sidebar';
+
+function MobileWorkspaceMenu({ role }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+  const buttonRef = useRef(null);
+  const location = useLocation();
+  const links = roleLinks[role] || [];
+
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    function closeOnOutsideClick(event) {
+      if (!containerRef.current?.contains(event.target)) setOpen(false);
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
+  return <div ref={containerRef} className="lg:hidden">
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label="Open workspace menu"
+      aria-expanded={open}
+      aria-controls="mobile-workspace-menu"
+      onClick={() => setOpen((current) => !current)}
+      className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 sm:h-9 sm:w-auto sm:gap-2 sm:px-3"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round"/></svg>
+      <span className="hidden text-xs font-semibold sm:inline">Workspaces</span>
+    </button>
+    {open && <section id="mobile-workspace-menu" className="absolute left-3 right-3 top-full z-40 mt-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:left-auto sm:right-6 sm:w-80">
+        <div className="mb-3 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">CampusHub</p><h2 className="mt-1 text-sm font-bold text-slate-900">Your workspaces</h2><p className="mt-1 text-xs text-slate-500">{role?.replaceAll('_', ' ').toLowerCase()}</p></div>
+          <button type="button" aria-label="Close workspace menu" onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" strokeLinecap="round"/></svg></button>
+        </div>
+        <nav aria-label="Workspace navigation" className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+          {links.map(([to, label]) => <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            onClick={() => setOpen(false)}
+            className={({ isActive }) => `flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${isActive ? 'border-indigo-100 bg-indigo-50 text-indigo-700' : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-950'}`}
+          >
+            {({ isActive }) => <><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isActive ? 'bg-indigo-600' : 'bg-slate-300'}`} /><span className="min-w-0">{label}</span></>}
+          </NavLink>)}
+        </nav>
+      </section>}
+  </div>;
+}
 
 function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
@@ -77,9 +138,9 @@ export default function Navbar() {
           <span><span className="block text-[17px] font-bold tracking-tight text-zinc-900">CampusHub</span><span className="hidden text-[11px] font-medium text-zinc-500 sm:block">Campus life, connected</span></span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
-          {[['/', 'Discover'], ['/calendar', 'Calendar'], ['/clubs', 'Clubs'], ['/resources', 'Resources']].map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `hidden rounded-lg border px-3 py-2 text-sm font-medium transition duration-200 sm:block ${isActive ? 'border-indigo-100 bg-indigo-50 text-indigo-700 shadow-sm' : 'border-transparent text-zinc-600 hover:bg-white hover:text-zinc-950'}`}>{label}</NavLink>)}
+          {[['/', 'Discover'], ['/calendar', 'Calendar'], ['/clubs', 'Clubs'], ['/resources', 'Resources']].map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `hidden rounded-lg border px-3 py-2 text-sm font-medium transition duration-200 lg:block ${isActive ? 'border-indigo-100 bg-indigo-50 text-indigo-700 shadow-sm' : 'border-transparent text-zinc-600 hover:bg-white hover:text-zinc-950'}`}>{label}</NavLink>)}
           {user ? <>
-            {user.role === 'STUDENT' && <Link to="/my-events" aria-label="My tickets and certificates" title="My tickets and certificates" className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100 sm:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><path d="M4 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v2h16v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H4v2Z" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 9v1m0 3v1m0 3v.01" strokeLinecap="round"/></svg></Link>}
+            <MobileWorkspaceMenu role={user.role} />
             <NotificationBell />
             <div className="hidden items-center gap-2 border-l border-zinc-200 pl-3 sm:flex">
               <Link to="/settings" aria-label="Account settings" title="Account settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700 transition hover:bg-indigo-200">{user.name?.slice(0, 1).toUpperCase()}</Link>
