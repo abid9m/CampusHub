@@ -136,7 +136,7 @@ function EventFeed({ calendar = false }) {
     <Alert message={error} />
     {ticket && <div className="mb-6 flex flex-wrap items-center gap-5 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 shadow-sm">
       <img alt="Your event ticket QR code" className="h-28 w-28 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm" src={ticket.qrCode} />
-      <div><p className="font-semibold text-emerald-800">You’re registered!</p><p className="mt-1 text-sm text-emerald-800/80">Save your QR ticket and present it at the entrance.</p><code className="mt-2 block text-xs text-emerald-900/70">{ticket.code}</code></div>
+      <div><p className="font-semibold text-emerald-800">You’re registered!</p><p className="mt-1 text-sm text-emerald-800/80">Save your QR ticket and present it at the entrance.</p><code className="mt-2 block text-xs text-emerald-900/70">{ticket.code}</code><Link to="/my-events" className="mt-3 inline-flex text-xs font-semibold text-emerald-800 underline decoration-emerald-300 underline-offset-4">Open My tickets & certificates</Link></div>
     </div>}
     {!calendar && events.length > 0 && <div className="mb-4 flex items-center justify-between"><div><p className="text-sm font-semibold text-zinc-900">Popular on campus</p><p className="mt-0.5 text-xs text-zinc-500">The latest from your university community</p></div><Link to="/calendar" className="text-xs font-semibold text-indigo-600 transition hover:text-indigo-800">View calendar <span aria-hidden="true">→</span></Link></div>}
     {loading && <div role="status" aria-label="Loading events" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="card animate-pulse !p-5"><div className="h-5 w-28 rounded-full bg-slate-100" /><div className="mt-5 h-5 w-2/3 rounded bg-slate-100" /><div className="mt-3 h-3 w-full rounded bg-slate-100" /><div className="mt-2 h-3 w-4/5 rounded bg-slate-100" /><div className="mt-6 h-9 rounded-xl bg-slate-50" /></div>)}</div>}
@@ -151,16 +151,41 @@ function EventFeed({ calendar = false }) {
 function StudentTickets() {
   const [tickets, setTickets] = useState([]);
   const [certificates, setCertificates] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [busyEventId, setBusyEventId] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => { api('/tickets/mine').then(setTickets).catch((err) => setError(err.message)); }, []);
+  async function loadActivity() {
+    setLoading(true);
+    setError('');
+    try {
+      const [ticketResult, certificateResult] = await Promise.allSettled([api('/tickets/mine'), api('/certificates/mine')]);
+      if (ticketResult.status === 'rejected') throw ticketResult.reason;
+      setTickets(ticketResult.value);
+      if (certificateResult.status === 'fulfilled') {
+        setCertificates(Object.fromEntries(certificateResult.value.map((certificate) => [certificate.eventId, certificate])));
+      } else {
+        setError(`Tickets loaded, but certificates could not be loaded: ${certificateResult.reason.message}`);
+      }
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { loadActivity(); }, []);
   async function getCertificate(eventId) {
     setError('');
+    setBusyEventId(eventId);
     try {
       const result = await api(`/certificates/${eventId}/generate`, { method: 'POST', body: {} });
       setCertificates((current) => ({ ...current, [eventId]: result }));
-    } catch (err) { setError(err.message); }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyEventId(null);
+    }
   }
-  async function download(path) {
+  async function download(path, fileName) {
     try {
       const response = await fetch(`${API_URL.replace(/\/api$/, '')}${path}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('campushub-token')}` },
@@ -168,11 +193,48 @@ function StudentTickets() {
       if (!response.ok) throw new Error('Unable to download certificate');
       const file = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
-      link.href = file; link.download = 'campushub-certificate.pdf'; link.click();
-      URL.revokeObjectURL(file);
+      link.href = file; link.download = fileName; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(file), 1000);
     } catch (err) { setError(err.message); }
   }
-  return <section className="card mt-6"><h2 className="mb-4 font-bold tracking-tight text-zinc-900">My event tickets & certificates</h2><Alert message={error} /><div className="space-y-3">{tickets.map((ticket) => <div key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-4 transition hover:border-zinc-200 hover:bg-zinc-50/60"><div><p className="font-semibold text-zinc-900">{ticket.event.title}</p><p className="mt-1 text-xs text-zinc-500">{new Date(ticket.event.startDate).toLocaleDateString()} · {ticket.scannedAt ? 'Attendance verified' : 'Ticket registered'}</p></div>{ticket.scannedAt && <div>{certificates[ticket.eventId]?.downloadUrl ? <button className="btn-primary !px-3 !py-2" onClick={() => download(certificates[ticket.eventId].downloadUrl)}>Download certificate</button> : <button className="btn-secondary !px-3 !py-2" onClick={() => getCertificate(ticket.eventId)}>Get certificate</button>}</div>}</div>)}{tickets.length === 0 && <EmptyState title="Your tickets will show up here" description="Register for a campus event and your tickets and attendance certificates will be easy to find." />}</div></section>;
+  return <section className="card mt-6 !p-5 shadow-sm sm:!p-7">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Your campus activity</p><h2 className="mt-1 text-lg font-bold tracking-tight text-zinc-950">Registered events & passes</h2><p className="mt-1 text-sm text-slate-500">Keep your entry QR codes and attendance certificates together.</p></div>
+      <button type="button" className="btn-secondary !px-3 !py-2" onClick={loadActivity} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
+    </div>
+    <Alert message={error} />
+    {loading ? <div className="space-y-3" role="status" aria-label="Loading tickets and certificates">{[0, 1].map((item) => <div key={item} className="h-40 animate-pulse rounded-2xl bg-slate-100" />)}</div>
+      : tickets.length ? <div className="space-y-4">{tickets.map((ticket) => {
+        const certificate = certificates[ticket.eventId];
+        const certificateReady = Boolean(ticket.scannedAt);
+        return <article key={ticket.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition duration-200 hover:border-indigo-200 hover:shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-5">
+            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600">{ticket.event.club?.name || 'Campus event'}</p><h3 className="mt-1 truncate text-base font-semibold text-zinc-950">{ticket.event.title}</h3><p className="mt-1 text-xs text-slate-500">{new Date(ticket.event.startDate).toLocaleString()} · {ticket.event.venue || 'Venue to be announced'}</p></div>
+            <span className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-bold ${ticket.scannedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}`}>{ticket.scannedAt ? 'Checked in' : 'Registered'}</span>
+          </div>
+          <div className="grid gap-5 p-4 sm:grid-cols-[auto_1fr] sm:p-5">
+            <div className="flex w-fit flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              {ticket.qrCode && <img src={ticket.qrCode} alt={`Entry QR ticket for ${ticket.event.title}`} className="h-32 w-32" />}
+              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Scan at entrance</span>
+            </div>
+            <div className="flex min-w-0 flex-col justify-center">
+              <p className="text-xs font-semibold text-slate-500">Ticket code</p><code className="mt-1 break-all rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">{ticket.code}</code>
+              {ticket.qrCode && <a href={ticket.qrCode} download={`CampusHub-ticket-${ticket.code}.png`} className="mt-3 inline-flex w-fit text-xs font-semibold text-indigo-700 transition hover:text-indigo-900">Save QR ticket <span aria-hidden="true" className="ml-1">↓</span></a>}
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                {certificateReady ? certificate?.downloadUrl ? <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-emerald-800">Attendance certificate ready</p><p className="mt-1 text-xs text-slate-500">Verified check-in · {new Date(certificate.issuedAt).toLocaleDateString()}</p></div><div className="flex flex-wrap gap-2"><button type="button" className="btn-primary !px-3 !py-2" onClick={() => download(certificate.downloadUrl, `CampusHub-${ticket.event.title.replace(/[^a-z0-9]+/gi, '-')}-certificate.pdf`)}>Download PDF</button><Link className="btn-secondary !px-3 !py-2" to={`/verify-certificate?code=${encodeURIComponent(certificate.verificationCode)}`}>Verify</Link></div></div>
+                  : <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-zinc-800">Your attendance is verified</p><p className="mt-1 text-xs text-slate-500">Generate your certificate now.</p></div><button type="button" className="btn-primary !px-3 !py-2" onClick={() => getCertificate(ticket.eventId)} disabled={busyEventId === ticket.eventId}>{busyEventId === ticket.eventId ? 'Creating certificate…' : 'Generate certificate'}</button></div>
+                  : <p className="text-xs leading-5 text-slate-500">Attend the event and have your ticket scanned at the gate to unlock your certificate.</p>}
+              </div>
+            </div>
+          </div>
+        </article>;
+      })}</div>
+        : <EmptyState title="Your event passes will appear here" description="Register for an approved event to keep its QR ticket, check-in status, and certificate in one place."><Link to="/" className="btn-primary mt-5 !rounded-lg !px-3.5 !py-2">Discover events <span aria-hidden="true">→</span></Link></EmptyState>}
+  </section>;
+}
+
+function StudentEventsPage() {
+  return <div className="mx-auto max-w-6xl"><PageTitle eyebrow="Student workspace" title="My events & passes" description="Your registrations, QR entry tickets, check-in status, and certificates." /><StudentTickets /></div>;
 }
 
 function EventProposalForm({ clubs, onCreated }) {
@@ -672,6 +734,7 @@ function AuthenticatedApp() {
           <Route path="/clubs" element={<ClubDirectory />} />
           <Route path="/resources" element={<ResourceManagement />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/my-events" element={<ProtectedRoute roles={['STUDENT']}><StudentEventsPage /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardRedirect /></ProtectedRoute>} />
           <Route path="/dashboard/admin" element={<ProtectedRoute roles={['ADMIN']}><Dashboard /></ProtectedRoute>} />
           <Route path="/dashboard/advisor" element={<ProtectedRoute roles={['FACULTY_ADVISOR']}><Dashboard /></ProtectedRoute>} />

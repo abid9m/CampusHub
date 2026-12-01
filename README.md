@@ -29,7 +29,7 @@ Open http://localhost:5173 for the frontend; the API health endpoint is http://l
 3. Use **Create a club** to assign its executive lead and advisor. The local seed creates a Main Auditorium and Portable Projector for resource booking.
 4. Sign in as the executive and submit an event with its itemized budget in the **Event & budget proposal** form. The event and budget are created and submitted for review together.
 5. Sign in as the assigned advisor to review the venue, schedule and linked budget, then approve or reject both together. Everyone lands on the role-personalized Discover feed after sign-in; students can open event details and register for a QR ticket there.
-6. The executive can check in attendees at `/check-in`; checked-in students can request certificates from their dashboard.
+6. The executive checks in attendees at `/check-in`. Students can open **My tickets & certificates** in the sidebar (or `/my-events`) to find and save QR tickets. After the gate scan, select **Generate certificate** there to create and download a club-branded, event-specific PDF with a verification QR code.
 7. Browse the shared inventory and manage reservations from the centralized Resource hub at `/resources`. Executives and admins can also publish club updates and announcements to Discover.
 
 Use separate browser profiles, or sign out between test accounts. Public registration creates student accounts; administrators can create and assign all roles in the dashboard.
@@ -40,11 +40,12 @@ Use separate browser profiles, or sign out between test accounts. Public registr
 - Role-personalized Discover feed combining approved events, club posts and announcements
 - Paired event-and-budget proposal creation, venue interval conflict checks, submission and joint advisor approval
 - Public event discovery, registration with QR tickets and authorized check-in
+- Student pass center with persistent ticket lists, downloadable QR codes, certificate history and verification links
 - Central resource inventory, personal reservation tracking and overlap-safe bookings
 - Account information and password settings protected by current-password verification
 - Club-to-club co-host invitations with accept/decline workflow
 - Budget proposals, itemized lines, advisor decisions and expense receipt records
-- Attendance-verified PDF certificates with public verification endpoints
+- Attendance-verified PDF certificates with club-specific color themes, event-specific layouts, executive/advisor signatures, QR verification and public verification endpoints
 - In-app notifications and a 15-minute worker for upcoming-event reminders
 
 ## API and configuration notes

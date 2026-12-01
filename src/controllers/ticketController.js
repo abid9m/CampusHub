@@ -12,7 +12,7 @@ const registerForEvent = asyncHandler(async (req, res) => {
     throw new HttpError(409, 'Event registration is not open');
   }
   const ticket = await prisma.ticket.create({ data: { eventId, userId: req.user.id } });
-  const qrCode = await QRCode.toDataURL(ticket.code, { errorCorrectionLevel: 'M', margin: 2 });
+  const qrCode = await QRCode.toDataURL(ticket.code, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
   const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { email: true } });
   let emailSent = false;
   try {
@@ -37,10 +37,25 @@ const registerForEvent = asyncHandler(async (req, res) => {
 const getMyTickets = asyncHandler(async (req, res) => {
   const tickets = await prisma.ticket.findMany({
     where: { userId: req.user.id },
-    include: { event: { select: { id: true, title: true, venue: true, startDate: true, endDate: true } } },
+    include: {
+      event: {
+        select: {
+          id: true,
+          title: true,
+          venue: true,
+          startDate: true,
+          endDate: true,
+          club: { select: { id: true, name: true } },
+        },
+      },
+    },
     orderBy: { createdAt: 'desc' },
   });
-  res.json(tickets);
+  const ticketsWithQrCodes = await Promise.all(tickets.map(async (ticket) => ({
+    ...ticket,
+    qrCode: await QRCode.toDataURL(ticket.code, { errorCorrectionLevel: 'M', margin: 2, width: 240 }),
+  })));
+  res.json(ticketsWithQrCodes);
 });
 
 const checkIn = asyncHandler(async (req, res) => {

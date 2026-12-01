@@ -5,7 +5,7 @@ const roleLinks = {
   ADMIN: [['/', 'Discover feed'], ['/dashboard/admin', 'Admin workspace'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/check-in', 'Gate check-in'], ['/settings', 'Account settings']],
   FACULTY_ADVISOR: [['/', 'Discover feed'], ['/dashboard/advisor', 'Review cockpit'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/settings', 'Account settings']],
   CLUB_EXECUTIVE: [['/', 'Discover feed'], ['/dashboard/executive', 'Club workspace'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Club directory'], ['/check-in', 'Gate check-in'], ['/settings', 'Account settings']],
-  STUDENT: [['/', 'Discover feed'], ['/dashboard/student', 'My CampusHub'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Join a club'], ['/settings', 'Account settings']],
+  STUDENT: [['/', 'Discover feed'], ['/dashboard/student', 'My CampusHub'], ['/my-events', 'My tickets & certificates'], ['/calendar', 'Event calendar'], ['/resources', 'Resource hub'], ['/clubs', 'Join a club'], ['/settings', 'Account settings']],
 };
 
 export default function Sidebar() {

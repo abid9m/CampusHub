@@ -41,7 +41,7 @@ function NotificationBell() {
   }
   return (
     <div className="relative" ref={containerRef}>
-      <button className="relative rounded-xl border border-zinc-200 bg-white p-2.5 text-zinc-600 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50" onClick={() => setOpen((current) => !current)} aria-label="Notifications" aria-expanded={open} aria-controls="notification-menu">
+      <button className="relative rounded-xl border border-zinc-200 bg-white p-2 sm:p-2.5 text-zinc-600 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50" onClick={() => setOpen((current) => !current)} aria-label="Notifications" aria-expanded={open} aria-controls="notification-menu">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" strokeLinecap="round" strokeLinejoin="round"/><path d="M10 21h4" strokeLinecap="round"/></svg>
         {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
       </button>
@@ -79,14 +79,15 @@ export default function Navbar() {
         <nav className="flex items-center gap-1 sm:gap-2">
           {[['/', 'Discover'], ['/calendar', 'Calendar'], ['/clubs', 'Clubs'], ['/resources', 'Resources']].map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `hidden rounded-lg border px-3 py-2 text-sm font-medium transition duration-200 sm:block ${isActive ? 'border-indigo-100 bg-indigo-50 text-indigo-700 shadow-sm' : 'border-transparent text-zinc-600 hover:bg-white hover:text-zinc-950'}`}>{label}</NavLink>)}
           {user ? <>
+            {user.role === 'STUDENT' && <Link to="/my-events" aria-label="My tickets and certificates" title="My tickets and certificates" className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100 sm:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><path d="M4 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v2h16v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H4v2Z" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 9v1m0 3v1m0 3v.01" strokeLinecap="round"/></svg></Link>}
             <NotificationBell />
             <div className="hidden items-center gap-2 border-l border-zinc-200 pl-3 sm:flex">
               <Link to="/settings" aria-label="Account settings" title="Account settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700 transition hover:bg-indigo-200">{user.name?.slice(0, 1).toUpperCase()}</Link>
               <Link to="/settings" className="rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 transition hover:bg-white hover:text-zinc-950">Settings</Link>
               <button onClick={signOut} className="rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 transition hover:bg-white hover:text-zinc-950">Sign out</button>
             </div>
-            <Link to="/settings" className="rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 sm:hidden">Settings</Link>
-            <button onClick={signOut} className="rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 sm:hidden">Exit</button>
+            <Link to="/settings" aria-label="Account settings" title="Settings" className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-white hover:text-zinc-950 sm:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" strokeLinecap="round" strokeLinejoin="round"/></svg></Link>
+            <button onClick={signOut} aria-label="Sign out" title="Sign out" className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-rose-50 hover:text-rose-700 sm:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><path d="M10 5H5v14h5m5-3 4-4-4-4m4 4H9" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
           </> : <Link to="/login" className="btn-primary !rounded-lg !px-3.5 !py-2">Sign in <span aria-hidden="true">→</span></Link>}
         </nav>
       </div>
