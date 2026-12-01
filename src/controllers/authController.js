@@ -64,11 +64,35 @@ const me = asyncHandler(async (req, res) => {
       email: true,
       role: true,
       name: true,
-      leadClubs: { select: { id: true, name: true } },
-      advisedClubs: { select: { id: true, name: true } },
+      leadClubs: {
+        select: {
+          id: true,
+          name: true,
+          lead: { select: { name: true } },
+          advisor: { select: { name: true } },
+        },
+      },
+      advisedClubs: {
+        select: {
+          id: true,
+          name: true,
+          lead: { select: { name: true } },
+          advisor: { select: { name: true } },
+        },
+      },
       memberships: {
         orderBy: { joinedAt: 'asc' },
-        select: { title: true, club: { select: { id: true, name: true } } },
+        select: {
+          title: true,
+          club: {
+            select: {
+              id: true,
+              name: true,
+              lead: { select: { name: true } },
+              advisor: { select: { name: true } },
+            },
+          },
+        },
       },
     },
   });

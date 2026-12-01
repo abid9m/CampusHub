@@ -4,6 +4,8 @@ function buildClubAffiliations({ leadClubs = [], advisedClubs = [], memberships 
     const affiliation = affiliations.get(club.id) || {
       clubId: club.id,
       clubName: club.name,
+      executiveName: club.lead?.name || 'Not assigned',
+      advisorName: club.advisor?.name || 'Not assigned',
       positions: [],
     };
     if (!affiliation.positions.includes(position)) affiliation.positions.push(position);
