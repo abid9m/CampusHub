@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
 const { asyncHandler, HttpError, parseId } = require('../utils/http');
+const { buildClubAffiliations } = require('../services/clubAffiliations');
 
 const publicUser = ({ id, email, role, name }) => ({ id, email, role, name });
 
@@ -58,10 +59,22 @@ const login = asyncHandler(async (req, res) => {
 const me = asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user.id },
-    select: { id: true, email: true, role: true, name: true },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      name: true,
+      leadClubs: { select: { id: true, name: true } },
+      advisedClubs: { select: { id: true, name: true } },
+      memberships: {
+        orderBy: { joinedAt: 'asc' },
+        select: { title: true, club: { select: { id: true, name: true } } },
+      },
+    },
   });
   if (!user) throw new HttpError(401, 'Account no longer exists');
-  res.json({ user });
+  const affiliations = buildClubAffiliations(user);
+  res.json({ user: { ...publicUser(user), affiliations } });
 });
 
 const updateMe = asyncHandler(async (req, res) => {

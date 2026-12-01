@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../lib/api';
 
 function roleLabel(role) {
   return role?.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Member';
@@ -15,6 +16,24 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [affiliations, setAffiliations] = useState([]);
+  const [affiliationsLoading, setAffiliationsLoading] = useState(true);
+  const [affiliationsError, setAffiliationsError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api('/auth/me')
+      .then((result) => {
+        if (active) setAffiliations(result.user?.affiliations || []);
+      })
+      .catch((loadError) => {
+        if (active) setAffiliationsError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setAffiliationsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   async function save(event) {
     event.preventDefault();
@@ -62,11 +81,21 @@ export default function SettingsPage() {
         <button className="btn-primary mt-6 w-full sm:w-auto" disabled={busy}>{busy ? 'Saving settings…' : 'Save changes'}</button>
       </form>
 
-      <aside className="card !p-5">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Account overview</p>
-        <div className="mt-4 flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-lg font-bold text-indigo-700">{user.name?.slice(0, 1).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-zinc-900">{user.name}</p><p className="truncate text-xs text-zinc-500">{user.email}</p></div></div>
-        <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4"><div><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Role</dt><dd className="mt-1 inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{roleLabel(user.role)}</dd></div><div><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Account ID</dt><dd className="mt-1 text-sm font-medium text-zinc-700">#{user.id}</dd></div></dl>
-        <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Your role is managed by a campus administrator. Contact them if your workspace access needs to change.</p>
+      <aside className="space-y-4">
+        <section className="card !p-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Campus identity</p>
+          <div className="mt-4 flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-lg font-bold text-indigo-700">{user.name?.slice(0, 1).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-zinc-900">{user.name}</p><p className="truncate text-xs text-zinc-500">{user.email}</p></div></div>
+          <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4"><div><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">CampusHub role</dt><dd className="mt-1 inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{roleLabel(user.role)}</dd></div><div><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Account ID</dt><dd className="mt-1 text-sm font-medium text-zinc-700">#{user.id}</dd></div></dl>
+          <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Your platform role is managed by a campus administrator.</p>
+        </section>
+
+        <section className="card !p-5">
+          <div className="mb-4"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Club affiliations</p><h2 className="mt-1 font-semibold tracking-tight text-zinc-900">Your positions</h2></div>
+          {affiliationsLoading ? <div className="space-y-2" role="status" aria-label="Loading club positions"><div className="h-14 animate-pulse rounded-xl bg-slate-100" /><div className="h-14 animate-pulse rounded-xl bg-slate-100" /></div>
+            : affiliationsError ? <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs leading-5 text-rose-700">Could not load club positions: {affiliationsError}</p>
+              : affiliations.length ? <div className="space-y-2">{affiliations.map((affiliation) => <article key={affiliation.clubId} className="rounded-xl border border-slate-100 bg-white p-3 transition hover:border-indigo-100 hover:bg-indigo-50/40"><p className="text-sm font-semibold text-zinc-900">{affiliation.clubName}</p><div className="mt-2 flex flex-wrap gap-1.5">{affiliation.positions.map((position) => <span key={position} className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold text-indigo-700">{position}</span>)}</div></article>)}</div>
+                : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center"><p className="text-sm font-semibold text-zinc-800">No club positions assigned</p><p className="mt-1 text-xs leading-5 text-zinc-500">Club leadership, advisor assignments, and memberships will appear here.</p></div>}
+        </section>
       </aside>
     </div>
   </div>;
