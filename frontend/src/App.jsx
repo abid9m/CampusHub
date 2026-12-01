@@ -98,11 +98,12 @@ function EventFeed({ calendar = false }) {
   const [ticket, setTicket] = useState(null);
   const [busy, setBusy] = useState(null);
   useEffect(() => {
-    api('/events')
+    const query = calendar ? `?from=${encodeURIComponent(new Date().toISOString())}` : '';
+    api(`/events${query}`)
       .then(setEvents)
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [calendar]);
   async function register(eventId) {
     if (!user) return window.location.assign('/login');
     setBusy(eventId);
@@ -120,7 +121,7 @@ function EventFeed({ calendar = false }) {
     return groups;
   }, {}) : null;
   return <>
-    {calendar ? <PageTitle eyebrow="Plan ahead" title="Campus calendar" description="A live calendar of approved university events.">
+    {calendar ? <PageTitle eyebrow="Plan ahead" title="Campus calendar" description="Upcoming approved campus events, shown in your local time zone.">
       <span className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white shadow-sm">{loading ? 'Loading events…' : `${events.length} upcoming`}</span>
     </PageTitle> : <section className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 px-6 py-8 text-white shadow-card sm:px-9 sm:py-10 lg:px-11">
       <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0 opacity-55" /><div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-32 h-80 w-80 rounded-full bg-indigo-500/25 blur-3xl" />
@@ -294,6 +295,7 @@ function ApplicationsPanel({ clubs }) {
   const [clubId, setClubId] = useState('');
   const [applications, setApplications] = useState([]);
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState(null);
   useEffect(() => {
     if (!clubId && clubs[0]) setClubId(String(clubs[0].id));
   }, [clubs, clubId]);
@@ -304,10 +306,12 @@ function ApplicationsPanel({ clubs }) {
   }
   useEffect(() => { load(); }, [clubId]);
   async function review(id, status) {
+    setBusyId(id); setError('');
     try { await api(`/recruitment/applications/${id}`, { method: 'PATCH', body: { status } }); await load(); }
     catch (err) { setError(err.message); }
+    finally { setBusyId(null); }
   }
-  return <section className="card mt-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-ink">Recruitment applications</h2><select className="field max-w-xs" value={clubId} onChange={(event) => setClubId(event.target.value)}><option value="">Select a club</option>{clubs.map((club) => <option value={club.id} key={club.id}>{club.name}</option>)}</select></div><Alert message={error} /><div className="space-y-3">{applications.map((application) => <div key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-4"><div><p className="font-semibold">{application.name}</p><p className="text-sm text-muted">{application.email} · {application.status}</p><p className="mt-1 text-xs text-slate-500">{application.message}</p></div>{application.status === 'PENDING' && <div className="flex gap-2"><button className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700" onClick={() => review(application.id, 'REJECTED')}>Decline</button><button className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700" onClick={() => review(application.id, 'APPROVED')}>Approve</button></div>}</div>)}{applications.length === 0 && <EmptyState title="No applications yet" description="Membership requests for this club will appear here." />}</div></section>;
+  return <section className="card mt-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-ink">Recruitment applications</h2><select className="field max-w-xs" value={clubId} onChange={(event) => setClubId(event.target.value)}><option value="">Select a club</option>{clubs.map((club) => <option value={club.id} key={club.id}>{club.name}</option>)}</select></div><Alert message={error} /><div className="space-y-3">{applications.map((application) => <div key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-4"><div><p className="font-semibold">{application.name}</p><p className="text-sm text-muted">{application.email} · {application.status}</p><p className="mt-1 text-xs text-slate-500">{application.message}</p></div>{application.status === 'PENDING' && <div className="flex gap-2"><button disabled={busyId === application.id} className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50" onClick={() => review(application.id, 'REJECTED')}>Decline</button><button disabled={busyId === application.id} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 disabled:opacity-50" onClick={() => review(application.id, 'APPROVED')}>{busyId === application.id ? 'Saving…' : 'Approve'}</button></div>}</div>)}{applications.length === 0 && <EmptyState title="No applications yet" description="Membership requests for this club will appear here." />}</div></section>;
 }
 
 function ExecutiveWorkspace({ onCheckIn }) {
@@ -354,10 +358,13 @@ function ExecutiveWorkspace({ onCheckIn }) {
 
 function AdvisorWorkspace() {
   const [events, setEvents] = useState([]);
+  const [clubs, setClubs] = useState([]);
   const [error, setError] = useState('');
   async function load() {
     try {
-      setEvents(await api('/advisor/events'));
+      const [pendingEvents, assignedClubs] = await Promise.all([api('/advisor/events'), api('/clubs/mine')]);
+      setEvents(pendingEvents);
+      setClubs(assignedClubs);
     }
     catch (err) { setError(err.message); }
   }
@@ -368,6 +375,7 @@ function AdvisorWorkspace() {
     catch (err) { setError(err.message); }
   }
   return <><PageTitle eyebrow="Faculty advisor" title="Approval cockpit" description="Review event logistics and the linked itemized budget together for your assigned clubs." /><Alert message={error} />
+    <section className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{clubs.map((club) => <article key={club.id} className="card !p-5"><p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Assigned club</p><h2 className="mt-1 font-semibold text-zinc-900">{club.name}</h2><p className="mt-2 text-xs text-zinc-500">{club._count.members} members · {club._count.events} events</p></article>)}{clubs.length === 0 && <div className="card text-sm text-zinc-600 sm:col-span-2 xl:col-span-3">No clubs are currently assigned to your advisor account. Ask an administrator to assign a club.</div>}</section>
     <section className="card"><div className="mb-4 flex items-center justify-between"><h2 className="font-bold text-ink">Events awaiting review</h2><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">{events.length} pending</span></div>
       <div className="space-y-3">{events.map((event) => <article key={event.id} className="rounded-xl border border-slate-100 p-4">
         <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1"><p className="font-bold text-ink">{event.title}</p><p className="mt-1 text-sm text-muted">{event.club.name} · {event.venue || 'Venue TBA'} · {new Date(event.startDate).toLocaleString()}</p><p className="mt-2 text-sm text-slate-600">{event.description}</p>
@@ -382,6 +390,7 @@ function AdvisorWorkspace() {
 function AdminWorkspace() {
   const [users, setUsers] = useState([]);
   const [clubs, setClubs] = useState([]);
+  const [events, setEvents] = useState([]);
   const [resources, setResources] = useState([]);
   const [roles, setRoles] = useState({});
   const [error, setError] = useState('');
@@ -389,13 +398,15 @@ function AdminWorkspace() {
 
   async function load() {
     try {
-      const [userList, clubList, resourceList] = await Promise.all([
+      const [userList, clubList, eventList, resourceList] = await Promise.all([
         api('/admin/users'),
         api('/clubs'),
+        api('/events/mine'),
         api('/resources'),
       ]);
       setUsers(userList);
       setClubs(clubList);
+      setEvents(eventList);
       setResources(resourceList);
       setRoles(Object.fromEntries(userList.map((item) => [item.id, item.role])));
       setError('');
@@ -468,11 +479,15 @@ function AdminWorkspace() {
     <PageTitle eyebrow="Administrator workspace" title="Set up your campus" description="Create user roles, assign club leadership and advisors, and manage shared resources." />
     <Alert message={error} />
     <Alert message={notice} type="success" />
-    <div className="mb-6 grid gap-3 sm:grid-cols-3">
-      {[['Accounts', users.length, 'People across your campus'], ['Clubs', clubs.length, 'Student communities'], ['Resources', resources.length, 'Bookable resources']].map(([label, count, detail], index) => <div className="card group !p-5" key={label}><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-zinc-600">{label}</p><p className="mt-2 text-3xl font-bold tracking-tight text-zinc-950">{count}</p></div><span className={`flex h-10 w-10 items-center justify-center rounded-xl ${index === 0 ? 'bg-indigo-50 text-indigo-600' : index === 1 ? 'bg-violet-50 text-violet-600' : 'bg-emerald-50 text-emerald-600'}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7"><path d={index === 0 ? 'M16 20h5v-1a4 4 0 0 0-5.5-3.7M16 20H8m8 0v-1c0-1.1-.4-2.1-1.1-2.8M8 20H3v-1a4 4 0 0 1 5.5-3.7M8 20v-1c0-1.1.4-2.1 1.1-2.8m0 0a5 5 0 0 1 5.8 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 3a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z' : index === 1 ? 'M3 10.5 12 4l9 6.5M5 9v11h14V9M9 20v-6h6v6' : 'M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h4'} strokeLinecap="round" strokeLinejoin="round"/></svg></span></div><p className="mt-2 text-xs text-zinc-500">{detail}</p></div>)}
+    <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[['Accounts', users.length, 'People across your campus'], ['Clubs', clubs.length, 'Student communities'], ['Events', events.length, 'All event proposals'], ['Resources', resources.length, 'Bookable resources']].map(([label, count, detail], index) => <div className="card group !p-5" key={label}><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-zinc-600">{label}</p><p className="mt-2 text-3xl font-bold tracking-tight text-zinc-950">{count}</p></div><span className={`flex h-10 w-10 items-center justify-center rounded-xl ${index === 0 ? 'bg-indigo-50 text-indigo-600' : index === 1 ? 'bg-violet-50 text-violet-600' : index === 2 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-600'}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7"><path d={index === 0 ? 'M16 20h5v-1a4 4 0 0 0-5.5-3.7M16 20H8m8 0v-1c0-1.1-.4-2.1-1.1-2.8M8 20H3v-1a4 4 0 0 1 5.5-3.7M8 20v-1c0-1.1.4-2.1 1.1-2.8m0 0a5 5 0 0 1 5.8 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm5 3a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z' : index === 1 ? 'M3 10.5 12 4l9 6.5M5 9v11h14V9M9 20v-6h6v6' : index === 2 ? 'M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h4' : 'M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h4'} strokeLinecap="round" strokeLinejoin="round"/></svg></span></div><p className="mt-2 text-xs text-zinc-500">{detail}</p></div>)}
     </div>
     <section className="mb-6">
       <EventProposalForm clubs={clubs} onCreated={load} />
+    </section>
+    <section className="card mb-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-ink">Platform event oversight</h2><p className="mt-1 text-xs text-muted">Review proposal status and event details across all clubs.</p></div><Link to="/calendar" className="text-xs font-semibold text-indigo-600">Open calendar →</Link></div>
+      <div className="space-y-3">{events.slice(0, 8).map((event) => <article key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><p className="text-sm font-semibold text-zinc-900">{event.title}</p><p className="mt-1 text-xs text-zinc-500">{event.club.name} · {new Date(event.startDate).toLocaleString()}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${event.isDraft ? 'bg-slate-100 text-slate-600' : event.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : event.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{event.isDraft ? 'DRAFT' : event.status}</span></article>)}{events.length === 0 && <EmptyState title="No events or proposals yet" description="Event proposals from campus clubs will be listed here for system-wide oversight." />}</div>
     </section>
     <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
       <section className="card">
@@ -497,6 +512,10 @@ function AdminWorkspace() {
         </div>
       </section>
       <div className="space-y-6">
+        <section className="card">
+          <h2 className="mb-4 font-bold text-ink">Club oversight</h2>
+          <div className="space-y-3">{clubs.map((club) => <article key={club.id} className="rounded-xl border border-slate-100 p-3"><p className="text-sm font-semibold text-zinc-900">{club.name}</p><p className="mt-1 text-xs text-zinc-500">Lead: {club.lead.name} · Advisor: {club.advisor?.name || 'Not assigned'}</p><p className="mt-1 text-xs text-zinc-500">{club._count.members} members · {club._count.events} events</p></article>)}{clubs.length === 0 && <EmptyState title="No clubs created" description="Create a club and assign a lead to start organizing campus activities." />}</div>
+        </section>
         <form className="card" onSubmit={createClub}>
           <h2 className="mb-4 font-bold text-ink">Create a club</h2>
           <label className="label">Club name<input className="field mt-1" name="name" required /></label>
@@ -533,20 +552,27 @@ function DashboardRedirect() {
   return <Navigate to={getRoleHome(user.role)} replace />;
 }
 function ClubDirectory() {
+  const { user } = useAuth();
   const [clubs, setClubs] = useState([]);
   const [selected, setSelected] = useState(null);
   const [executives, setExecutives] = useState([]);
-  const [message, setMessage] = useState('');
-  useEffect(() => { api('/clubs').then(setClubs).catch((err) => setMessage(err.message)); }, []);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [applying, setApplying] = useState(false);
+  useEffect(() => { api('/clubs').then(setClubs).catch((err) => setError(err.message)); }, []);
   async function apply(event, clubId) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    setApplying(true);
+    setError('');
+    setNotice('');
     try {
       await api(`/recruitment/clubs/${clubId}/applications`, { method: 'POST', body: data });
-      setMessage('Application submitted. The club team will be in touch.');
+      setNotice('Application submitted. The club team will be in touch.');
       form.reset();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) { setError(err.message); }
+    finally { setApplying(false); }
   }
   async function showTeam(clubId) {
     if (selected === clubId) { setSelected(null); return; }
@@ -554,16 +580,17 @@ function ClubDirectory() {
     try {
       const result = await api(`/recruitment/clubs/${clubId}/executives`);
       setExecutives(result);
-    } catch (err) { setMessage(err.message); }
+      setError('');
+    } catch (err) { setError(err.message); }
   }
-  return <><PageTitle eyebrow="Find your community" title="University clubs" description="Explore student groups, meet the executive teams and apply to join." /><Alert message={message} type={message.startsWith('Application') ? 'success' : 'error'} />
+  return <><PageTitle eyebrow="Find your community" title="University clubs" description="Explore student groups, meet the executive teams and apply to join." /><Alert message={error} /><Alert message={notice} type="success" />
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{clubs.map((club) => <article className="card group transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200" key={club.id}>
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-100 text-lg font-bold text-indigo-700 ring-1 ring-indigo-100">{club.name.slice(0, 1)}</div><h2 className="text-lg font-semibold tracking-tight text-zinc-900">{club.name}</h2><p className="mt-2 min-h-12 text-sm leading-6 text-zinc-600">{club.description || 'A community for students to learn, connect and create.'}</p>
       <p className="mt-3 text-xs font-medium text-zinc-500">{club._count.members} members <span className="mx-1 text-zinc-300">·</span> {club._count.events} events</p>
-      <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => showTeam(club.id)} className="btn-secondary !px-3 !py-2">Meet the team</button><button onClick={() => { setSelected(club.id); api(`/recruitment/clubs/${club.id}/executives`).then(setExecutives).catch((err) => setMessage(err.message)); }} className="btn-primary !px-3 !py-2">Apply to join</button></div>
-      {selected === club.id && <><div className="mt-4 border-t border-slate-100 pt-4"><p className="mb-2 text-sm font-bold">Executive directory</p><p className="text-sm text-muted">{executives.lead?.name} · Club lead</p>{executives.members?.map((member) => <p key={member.user.id} className="mt-1 text-sm text-muted">{member.user.name} · {member.title}</p>)}</div><form onSubmit={(event) => apply(event, club.id)} className="mt-4 space-y-3 border-t border-slate-100 pt-4"><p className="text-sm font-bold">Membership application</p><input className="field" name="name" placeholder="Your name" required /><input className="field" name="email" type="email" placeholder="University email" required /><input className="field" name="studentId" placeholder="Student ID (optional)" /><textarea className="field" name="message" rows="2" placeholder="Tell us why you’re interested" /><button className="btn-primary w-full">Send application</button></form></>}
+      <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => showTeam(club.id)} className="btn-secondary !px-3 !py-2">Meet the team</button>{user?.role === 'STUDENT' && <button type="button" onClick={() => { setSelected(club.id); api(`/recruitment/clubs/${club.id}/executives`).then(setExecutives).catch((err) => setError(err.message)); }} className="btn-primary !px-3 !py-2">Apply to join</button>}</div>
+      {selected === club.id && <><div className="mt-4 border-t border-slate-100 pt-4"><p className="mb-2 text-sm font-bold">Executive directory</p><p className="text-sm text-muted">{executives.lead?.name} · Club lead</p>{executives.members?.map((member) => <p key={member.user.id} className="mt-1 text-sm text-muted">{member.user.name} · {member.title}</p>)}</div>{user?.role === 'STUDENT' && <form onSubmit={(event) => apply(event, club.id)} className="mt-4 space-y-3 border-t border-slate-100 pt-4"><p className="text-sm font-bold">Membership application</p><label className="label">Applicant<input className="field mt-1" value={user.name} readOnly /></label><label className="label">University account<input className="field mt-1" value={user.email} readOnly /></label><input className="field" name="studentId" placeholder="Student ID (optional)" /><textarea className="field" name="message" rows="2" placeholder="Tell us why you’re interested" /><button className="btn-primary w-full" disabled={applying}>{applying ? 'Sending…' : 'Send application'}</button></form>}</>}
     </article>)}</div>
-    {clubs.length === 0 && !message && <EmptyState title="Find your campus community" description="Club listings will appear here as university groups are added." />}
+    {clubs.length === 0 && !error && <EmptyState title="Find your campus community" description="Club listings will appear here as university groups are added." />}
   </>;
 }
 
@@ -576,7 +603,7 @@ function CheckInPage() {
   const videoRef = useRef(null);
   const scannerRef = useRef(null);
   if (!user) return <Navigate to="/login" replace />;
-  if (!['ADMIN', 'FACULTY_ADVISOR', 'CLUB_EXECUTIVE'].includes(user.role)) return <Navigate to="/dashboard" replace />;
+  if (!['ADMIN', 'CLUB_EXECUTIVE'].includes(user.role)) return <Navigate to="/dashboard" replace />;
   async function checkIn(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -650,7 +677,7 @@ function AuthenticatedApp() {
           <Route path="/dashboard/advisor" element={<ProtectedRoute roles={['FACULTY_ADVISOR']}><Dashboard /></ProtectedRoute>} />
           <Route path="/dashboard/executive" element={<ProtectedRoute roles={['CLUB_EXECUTIVE']}><Dashboard /></ProtectedRoute>} />
           <Route path="/dashboard/student" element={<ProtectedRoute roles={['STUDENT']}><Dashboard /></ProtectedRoute>} />
-          <Route path="/check-in" element={<ProtectedRoute roles={['ADMIN', 'FACULTY_ADVISOR', 'CLUB_EXECUTIVE']}><CheckInPage /></ProtectedRoute>} />
+          <Route path="/check-in" element={<ProtectedRoute roles={['ADMIN', 'CLUB_EXECUTIVE']}><CheckInPage /></ProtectedRoute>} />
           <Route path="/verify-certificate" element={<CertificateVerification />} />
           <Route path="*" element={<Navigate to={getRoleHome(user.role)} replace />} />
         </Routes>

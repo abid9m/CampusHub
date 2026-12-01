@@ -18,7 +18,7 @@ npm run setup
 npm run dev:all
 ```
 
-`npm run setup` installs missing dependencies, creates missing environment files, generates local SQLite Prisma Client, syncs the development database, and seeds an administrator, shared resources, and a sample event. It does not overwrite existing environment files or reset local data. Save the one-time admin password printed during first setup.
+`npm run setup` installs missing dependencies, creates missing environment files, generates local SQLite Prisma Client, syncs the development database, and seeds an administrator plus sample clubs, approved events, budgets, resources, and membership applications. Seeding is idempotent and does not reset or delete existing data. The seed command writes to whichever database `DATABASE_URL` selects; use it against the local development database unless you intentionally want sample records in another environment. Save the one-time admin password printed during first setup.
 
 Open http://localhost:5173 for the frontend; the API health endpoint is http://localhost:5000/api/health. Press Ctrl+C once to stop both servers. Alternatively run `npm run dev` and `npm --prefix frontend run dev` in separate terminals.
 

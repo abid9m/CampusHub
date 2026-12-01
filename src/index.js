@@ -53,8 +53,26 @@ app.use((error, req, res, next) => {
   if (error.code === 'P2002') {
     return res.status(409).json({ message: 'A record with these details already exists' });
   }
-  if (error.code === 'P2003' || error.code === 'P2025') {
+  if (error.code === 'P2025') {
     return res.status(404).json({ message: 'The requested related record was not found' });
+  }
+  if (['P2000', 'P2003', 'P2006', 'P2011', 'P2012', 'P2013', 'P2014', 'P2019', 'P2020', 'P2023'].includes(error.code)) {
+    return res.status(400).json({ message: 'The submitted data is invalid or references a missing record' });
+  }
+  if (error.code === 'P2034') {
+    return res.status(409).json({ message: 'The record changed during this request. Please retry' });
+  }
+  if (['P1000', 'P1001', 'P1002', 'P1008', 'P1017'].includes(error.code)) {
+    console.error('Database connection error:', error);
+    return res.status(503).json({ message: 'The database is temporarily unavailable. Please try again shortly' });
+  }
+  if (['P2021', 'P2022'].includes(error.code)) {
+    console.error('Database schema mismatch:', error);
+    return res.status(500).json({ message: 'The application database schema is out of date. Please contact support' });
+  }
+  if (error.name === 'PrismaClientValidationError') {
+    console.error('Invalid Prisma query:', error);
+    return res.status(500).json({ message: 'The request could not be processed because of a server data error' });
   }
   console.error('Unhandled API error:', error);
   return res.status(500).json({ message: 'An unexpected server error occurred' });

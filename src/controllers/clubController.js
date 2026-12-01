@@ -2,14 +2,26 @@ const prisma = require('../config/db');
 const { asyncHandler, HttpError, parseId } = require('../utils/http');
 
 const createClub = asyncHandler(async (req, res) => {
-  const { name, description, leadId, advisorId } = req.body;
-  if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Club name is required');
-  const resolvedLeadId = leadId ? parseId(leadId, 'leadId') : req.user.id;
+  const { name, description, leadId, advisorId } = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
+    throw new HttpError(400, 'Club name must contain 1 to 120 characters');
+  }
+  if (description !== undefined && description !== null && typeof description !== 'string') {
+    throw new HttpError(400, 'Club description must be text');
+  }
+  if (typeof description === 'string' && description.length > 2000) {
+    throw new HttpError(400, 'Club description is too long');
+  }
+  const resolvedLeadId = leadId === undefined || leadId === null || leadId === ''
+    ? req.user.id
+    : parseId(leadId, 'leadId');
   const lead = await prisma.user.findUnique({ where: { id: resolvedLeadId }, select: { id: true, role: true } });
   if (!lead || !['ADMIN', 'CLUB_EXECUTIVE'].includes(lead.role)) {
     throw new HttpError(400, 'Club lead must be an administrator or club executive');
   }
-  const resolvedAdvisorId = advisorId ? parseId(advisorId, 'advisorId') : null;
+  const resolvedAdvisorId = advisorId === undefined || advisorId === null || advisorId === ''
+    ? null
+    : parseId(advisorId, 'advisorId');
   if (resolvedAdvisorId) {
     const advisor = await prisma.user.findUnique({ where: { id: resolvedAdvisorId }, select: { role: true } });
     if (!advisor || advisor.role !== 'FACULTY_ADVISOR') throw new HttpError(400, 'Assigned advisor must have the faculty advisor role');
@@ -78,17 +90,32 @@ const getClubById = asyncHandler(async (req, res) => {
 
 const updateClub = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
+  const body = req.body || {};
   const data = {};
-  if (typeof req.body.name === 'string' && req.body.name.trim()) data.name = req.body.name.trim();
-  if (typeof req.body.description === 'string' || req.body.description === null) data.description = req.body.description;
-  if (req.body.advisorId !== undefined) {
-    const advisorId = Number(req.body.advisorId) || null;
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120) {
+      throw new HttpError(400, 'Club name must contain 1 to 120 characters');
+    }
+    data.name = body.name.trim();
+  }
+  if (body.description !== undefined) {
+    if (body.description !== null && typeof body.description !== 'string') {
+      throw new HttpError(400, 'Club description must be text');
+    }
+    if (typeof body.description === 'string' && body.description.length > 2000) {
+      throw new HttpError(400, 'Club description is too long');
+    }
+    data.description = typeof body.description === 'string' ? body.description.trim() : null;
+  }
+  if (body.advisorId !== undefined) {
+    const advisorId = body.advisorId === null || body.advisorId === '' ? null : parseId(body.advisorId, 'advisorId');
     if (advisorId) {
-      const advisor = await prisma.user.findUnique({ where: { id: parseId(advisorId, 'advisorId') }, select: { role: true } });
+      const advisor = await prisma.user.findUnique({ where: { id: advisorId }, select: { role: true } });
       if (!advisor || advisor.role !== 'FACULTY_ADVISOR') throw new HttpError(400, 'Assigned advisor must have the faculty advisor role');
     }
     data.advisorId = advisorId;
   }
+  if (!Object.keys(data).length) throw new HttpError(400, 'Provide at least one valid club field to update');
   const club = await prisma.club.update({ where: { id }, data });
   res.json(club);
 });

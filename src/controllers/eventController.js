@@ -12,6 +12,16 @@ const validateRange = (startDate, endDate) => {
   return { start, end };
 };
 
+const parseQueryDate = (value, label) => {
+  if (typeof value !== 'string') throw new HttpError(400, `Invalid ${label} date`);
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const isoDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+  if (!dateOnly && !isoDateTime) throw new HttpError(400, `Invalid ${label} date`);
+  const date = new Date(dateOnly ? `${value}T00:00:00.000Z` : value);
+  if (!Number.isFinite(date.getTime())) throw new HttpError(400, `Invalid ${label} date`);
+  return date;
+};
+
 const createEventProposal = asyncHandler(async (req, res) => {
   const { event: eventInput, budget: budgetInput } = req.body || {};
   if (!eventInput || typeof eventInput !== 'object') throw new HttpError(400, 'Event details are required');
@@ -67,13 +77,10 @@ const getEvents = asyncHandler(async (req, res) => {
   const where = { status: 'APPROVED', isDraft: false };
   if (req.query.from || req.query.to) {
     where.startDate = {};
-    if (req.query.from) {
-      where.startDate.gte = new Date(req.query.from);
-      if (!Number.isFinite(where.startDate.gte.getTime())) throw new HttpError(400, 'Invalid from date');
-    }
-    if (req.query.to) {
-      where.startDate.lte = new Date(req.query.to);
-      if (!Number.isFinite(where.startDate.lte.getTime())) throw new HttpError(400, 'Invalid to date');
+    if (req.query.from) where.startDate.gte = parseQueryDate(req.query.from, 'from');
+    if (req.query.to) where.startDate.lte = parseQueryDate(req.query.to, 'to');
+    if (where.startDate.gte && where.startDate.lte && where.startDate.gte > where.startDate.lte) {
+      throw new HttpError(400, 'The from date must be on or before the to date');
     }
   }
   if (req.query.clubId) where.clubId = parseId(req.query.clubId, 'clubId');
