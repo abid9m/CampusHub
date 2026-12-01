@@ -1,6 +1,7 @@
 const prisma = require('../config/db');
 const { asyncHandler, HttpError, parseId } = require('../utils/http');
 const { ensureAdvisor } = require('../services/authorization');
+const { acquireTransactionLock } = require('../services/transactionLock');
 
 const getPendingEvents = asyncHandler(async (req, res) => {
   const where = { isDraft: false, status: 'PENDING' };
@@ -37,7 +38,7 @@ const updateEventStatus = asyncHandler(async (req, res) => {
     }
     if (status === 'APPROVED' && current.venue) {
       if (process.env.DATABASE_URL?.startsWith('postgres')) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`venue:${current.venueKey}`}))`;
+        await acquireTransactionLock(tx, `venue:${current.venueKey}`);
       }
       const conflict = await tx.event.findFirst({
         where: {

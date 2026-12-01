@@ -1,6 +1,7 @@
 const prisma = require('../config/db');
 const { asyncHandler, HttpError, parseId } = require('../utils/http');
 const { ensureAdvisor } = require('../services/authorization');
+const { acquireTransactionLock } = require('../services/transactionLock');
 
 function parseReservationDate(value, label) {
   if (
@@ -82,7 +83,7 @@ const bookResource = asyncHandler(async (req, res) => {
   const eventId = body.eventId ? parseId(body.eventId, 'eventId') : null;
   const booking = await prisma.$transaction(async (tx) => {
     if (process.env.DATABASE_URL?.startsWith('postgres')) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(${resourceId})`;
+      await acquireTransactionLock(tx, `resource:${resourceId}`);
     }
     const resource = await tx.resource.findUnique({ where: { id: resourceId } });
     if (!resource) throw new HttpError(404, 'Resource not found');

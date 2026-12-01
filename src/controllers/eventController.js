@@ -2,6 +2,7 @@ const prisma = require('../config/db');
 const { asyncHandler, HttpError, parseId } = require('../utils/http');
 const { ensureClubManager } = require('../services/authorization');
 const { normalizeBudgetProposal, proposalCreateData } = require('../services/budgetProposal');
+const { acquireTransactionLock } = require('../services/transactionLock');
 
 const validateRange = (startDate, endDate) => {
   const start = new Date(startDate);
@@ -36,7 +37,7 @@ const createEventProposal = asyncHandler(async (req, res) => {
     const venueKey = typeof venue === 'string' && venue.trim() ? venue.trim().toLowerCase() : null;
     if (venueKey) {
       if (process.env.DATABASE_URL?.startsWith('postgres')) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`venue:${venueKey}`}))`;
+        await acquireTransactionLock(tx, `venue:${venueKey}`);
       }
       const conflict = await tx.event.findFirst({
         where: {
@@ -119,7 +120,7 @@ const submitEvent = asyncHandler(async (req, res) => {
     }
     if (event.venue) {
       if (process.env.DATABASE_URL?.startsWith('postgres')) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`venue:${event.venueKey}`}))`;
+        await acquireTransactionLock(tx, `venue:${event.venueKey}`);
       }
       const conflict = await tx.event.findFirst({
         where: {
